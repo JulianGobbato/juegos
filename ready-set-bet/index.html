@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07110d">
+  <meta name="description" content="Ready Set Bet - Carreras de caballos y apuestas simultáneas en tiempo real para TV y celulares.">
+  <title>🏇 Ready Set Bet | Sala de Juegos</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Chakra+Petch:wght@600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Estilos del Juego -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Canvas de Confeti -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- ====================================================================
+       BARRA SUPERIOR UNIVERSAL
+       ==================================================================== -->
+  <header class="game-header">
+    <div class="brand-wrap">
+      <span class="brand-icon" aria-hidden="true">🏇</span>
+      <div class="brand-text">
+        <span class="brand-title">READY SET BET</span>
+        <span class="brand-sub">Hipódromo en Vivo &bull; Apuestas Simultáneas</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div id="roomBadgeWrap" class="d-none">
+        <span class="badge-room">SALA: <strong id="headerRoomCode">----</strong></span>
+      </div>
+
+      <button type="button" class="btn-top-action" id="btnToggleRules" command="show-modal" commandfor="rulesDialog" title="Reglas Oficiales">
+        <span aria-hidden="true">❓</span>
+        <span>Reglas</span>
+      </button>
+
+      <button type="button" class="btn-top-action" id="btnToggleSound" title="Alternar Sonido" aria-label="Alternar Sonido">
+        <span id="soundIcon" aria-hidden="true">🔊</span>
+      </button>
+
+      <button type="button" class="btn-top-action" id="btnToggleFs" title="Pantalla Completa" aria-label="Pantalla Completa">
+        <span id="fsIcon" aria-hidden="true">📺</span>
+      </button>
+
+      <a href="../index.html" class="btn-top-action btn-back-hub" title="Volver al Hub de Juegos">
+        <span aria-hidden="true">🏠</span>
+        <span class="d-none d-sm-inline">Volver</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       MODAL DE REGLAS NATIVO (<dialog>)
+       ==================================================================== -->
+  <dialog id="rulesDialog" class="rules-dialog" closedby="any" aria-labelledby="rulesDialogTitle">
+    <div class="rules-dialog-card">
+      <div class="rules-dialog-header">
+        <h1 id="rulesDialogTitle" class="rules-dialog-title">🏇 REGLAS DE READY SET BET</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="btn-dialog-close" autofocus aria-label="Cerrar reglas">✕</button>
+        </form>
+      </div>
+      <div class="rules-dialog-body">
+        <div class="rules-grid">
+          <div class="rules-block">
+            <h2>🎯 Mecánica en Tiempo Real</h2>
+            <ul>
+              <li>Se juegan <strong>4 Carreras</strong> (o 3 según configuración). Gana quien acumula más dinero (<strong>$</strong>) al final.</li>
+              <li>La TV tira <strong>2 dados (2d6)</strong> automáticamente. Cada caballo avanza <strong>1 casilla</strong> cuando sale su número.</li>
+              <li><strong>Bono de Racha:</strong> Si un caballo sale <strong>2 tiradas seguidas</strong>, avanza <strong>1 + su Bono</strong> (+3 Azul, +2 Naranja, +1 Rojo, +0 el 7) y se reinicia la racha.</li>
+              <li><strong>🚫 Línea Roja (No va más):</strong> Apenas <strong>3 caballos distintos</strong> crucen la casilla 10 (lleguen a 11+), se cierra la ventanilla al instante.</li>
+            </ul>
+          </div>
+          <div class="rules-block">
+            <h2>🪙 Apuestas, Multas y VIP</h2>
+            <ul>
+              <li>Tenés <strong>5 fichas</strong> por carrera (<code>2, 3, 3, 4, 5</code>). Cada casilla del tablero es <strong>exclusiva</strong>: ¡el primero en tocarla se la queda!</li>
+              <li><strong>Si ganás:</strong> cobrás <code>Valor de Ficha × Multiplicador</code> + bonos VIP.</li>
+              <li><strong>Si perdés:</strong> solo pagás la <strong>multa fija</strong> de la casilla (ej. -$1 o -$2), nunca el valor de tu ficha. Tu saldo nunca baja de <strong>$0</strong>.</li>
+              <li><strong>Desempates:</strong> <code>1.º</code> (WIN), <code>1.º–2.º</code> (PLACE) y <code>1.º–3.º</code> (SHOW). Si 2+ caballos empatan en el 2.º puesto, no hay 3.º puesto.</li>
+              <li><strong>Club VIP:</strong> Entre carreras elegís <strong>1 carta VIP</strong> (fichas extra o habilidades pasivas permanentes).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="rules-dialog-footer">
+        <form method="dialog">
+          <button type="submit" value="close" class="btn-rules-confirm">¡Entendido, a apostar!</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       CONTENEDOR PRINCIPAL
+       ==================================================================== -->
+  <main class="game-container">
+
+    <!-- 1. PORTADA / SELECCIÓN DE ROL -->
+    <section id="screenLanding" class="screen-section active">
+      <div class="landing-hero text-center">
+        <div class="hero-badge">CARRERAS EN VIVO &bull; APUESTAS SIMULTÁNEAS &bull; 2 A 8 JUGADORES</div>
+        <h1 class="hero-title">🏇 READY SET BET</h1>
+        <p class="hero-subtitle">
+          Tirá los dados en el televisor mientras todos apuestan a toda velocidad desde el celular. ¡Cada casilla es única y el que toca primero se la queda!
+        </p>
+
+        <div class="role-cards-grid">
+          <div class="role-card tv-card" id="btnSelectTvMode">
+            <div class="role-icon" aria-hidden="true">📺</div>
+            <h2 class="role-name">Abrir como Hipódromo (TV)</h2>
+            <p class="role-desc">Proyectá la pista de 9 carriles, los dados 2d6 animados y la pizarra en vivo con código QR para tus amigos.</p>
+            <button type="button" class="btn-role btn-tv-launch">
+              <span>▶️ Crear Mesa en la TV</span>
+            </button>
+          </div>
+
+          <div class="role-card phone-card" id="btnSelectPhoneMode">
+            <div class="role-icon" aria-hidden="true">📱</div>
+            <h2 class="role-name">Apostar desde mi Celular</h2>
+            <p class="role-desc">Ingresá el código de 4 letras de la pantalla de la TV para tomar tus fichas y reclamar cuotas antes que nadie.</p>
+            <div class="phone-join-quick">
+              <input type="text" id="inputManualRoomCode" class="input-room-code" placeholder="CÓDIGO" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Código de sala de 4 letras">
+              <button type="button" class="btn-role btn-phone-launch" id="btnManualJoinRoom">
+                <span>Ingresar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MODO TV: HOST AUTORITATIVO -->
+    <section id="screenTv" class="screen-section d-none">
+
+      <!-- TV: LOBBY DE ESPERA -->
+      <div id="tvViewLobby" class="tv-view">
+        <div class="tv-lobby-header text-center">
+          <h2 class="tv-lobby-title">🎟️ ABRIENDO VENTANILLAS DEL HIPÓDROMO</h2>
+          <p class="tv-lobby-subtitle">Escaneen el QR con su celular o entren manualmente con el código de sala:</p>
+        </div>
+
+        <div class="tv-lobby-grid">
+          <!-- QR & Código -->
+          <div class="tv-qr-panel">
+            <div id="tvQrContainer" class="qr-canvas-wrap"></div>
+            <div class="tv-room-code-tag">
+              <span class="code-label">CÓDIGO DE MESA</span>
+              <span class="code-value" id="tvRoomCode">----</span>
+            </div>
+            <div class="tv-join-url" id="tvJoinUrlText">generando enlace...</div>
+          </div>
+
+          <!-- Jugadores y Configuración -->
+          <div class="tv-roster-panel">
+            <div class="tv-panel-top">
+              <span class="panel-heading">Apostadores en la Tribuna</span>
+              <span class="roster-count" id="tvPlayerCount">0 / 8 (Mín. 2)</span>
+            </div>
+
+            <div class="tv-roster-grid" id="tvPlayerRoster"></div>
+
+            <!-- Controles de Configuración en Vivo (Sincronizados con VIP) -->
+            <div class="tv-config-bar">
+              <div class="cfg-group">
+                <span class="cfg-label">Carreras</span>
+                <div class="cfg-pills">
+                  <button type="button" class="cfg-btn btn-tv-races" data-races="3">3</button>
+                  <button type="button" class="cfg-btn btn-tv-races active" data-races="4">4</button>
+                </div>
+              </div>
+              <div class="cfg-group">
+                <span class="cfg-label">Ritmo de Dados</span>
+                <div class="cfg-pills">
+                  <button type="button" class="cfg-btn btn-tv-speed" data-speed="relaxed">🐢 3.2s</button>
+                  <button type="button" class="cfg-btn btn-tv-speed active" data-speed="classic">🏇 2.4s</button>
+                  <button type="button" class="cfg-btn btn-tv-speed" data-speed="frenetic">🔥 1.8s</button>
+                </div>
+              </div>
+              <div class="cfg-group">
+                <span class="cfg-label">Club VIP</span>
+                <div class="cfg-pills">
+                  <button type="button" class="cfg-btn btn-tv-vip active" data-vip="1">👑 Sí</button>
+                  <button type="button" class="cfg-btn btn-tv-vip" data-vip="0">No</button>
+                </div>
+              </div>
+              <div class="cfg-group">
+                <span class="cfg-label">Prop y Exóticas</span>
+                <div class="cfg-pills">
+                  <button type="button" class="cfg-btn btn-tv-specials active" data-specials="1">⚡ Sí</button>
+                  <button type="button" class="cfg-btn btn-tv-specials" data-specials="0">No</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tv-lobby-footer">
+              <p class="lobby-status-msg" id="tvLobbyStatusMsg">Esperando al menos 2 apostadores para abrir las gateras...</p>
+              <button type="button" class="btn-action-gold d-none" id="btnTvStartMatch">
+                <span>🔔 ¡Largar Carrera 1!</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TV: CARRERA Y PIZARRA EN VIVO (2 COLUMNAS PANORÁMICAS) -->
+      <div id="tvViewRace" class="tv-view d-none">
+        <div class="tv-race-layout">
+          <!-- COLUMNA IZQUIERDA (~62%): BARRA CARRERA + PISTA 9×16 + RELATOR/JUGADORES -->
+          <div class="tv-track-column">
+            <div class="tv-race-topbar">
+              <div class="race-pill-group">
+                <span class="race-number-badge" id="tvRaceNumberBadge">CARRERA 1 DE 4</span>
+                <span class="race-rolls-badge" id="tvRollsCountBadge">Tiradas: 0</span>
+              </div>
+
+              <!-- Caja de Dados 2d6 -->
+              <div class="tv-dice-stage">
+                <div class="dice-box">
+                  <div class="die-face" id="tvDie1">?</div>
+                  <div class="die-face" id="tvDie2">?</div>
+                </div>
+                <div class="dice-meta">
+                  <span class="dice-sum-pill" id="tvDiceSum">—</span>
+                  <span class="dice-streak-pill d-none" id="tvStreakBadge">🔥 ¡RACHA!</span>
+                </div>
+              </div>
+
+              <!-- Semáforo de Ventanilla -->
+              <div class="window-traffic-light status-open" id="tvWindowLight">
+                <span class="window-dot" aria-hidden="true"></span>
+                <span class="window-text" id="tvWindowText">🟢 VENTANILLA ABIERTA</span>
+              </div>
+            </div>
+
+            <!-- Pista 9 Carriles × 16 Casillas (0..15) -->
+            <div class="tv-track-frame">
+              <div class="track-header-row" id="tvTrackHeaderRow"></div>
+              <div class="track-lanes-wrap" id="tvTrackLanesWrap">
+                <div class="track-red-line" id="tvTrackRedLine">
+                  <span class="red-line-label">LÍNEA ROJA (3 = CIERRE)</span>
+                </div>
+                <div class="track-finish-line" aria-hidden="true"></div>
+                <div class="track-lanes-list" id="tvTrackLanesList"></div>
+              </div>
+            </div>
+
+            <!-- Relator + Fichas de Jugadores -->
+            <div class="tv-track-footer">
+              <div class="tv-commentary-bar" id="tvCommentaryBar">
+                🔔 ¡Campana de largada! Hagan sus apuestas en vivo.
+              </div>
+              <div class="tv-players-strip" id="tvPlayersStrip"></div>
+            </div>
+          </div>
+
+          <!-- COLUMNA DERECHA (~38%): PIZARRA DE APUESTAS EN VIVO -->
+          <aside class="tv-board-column" aria-label="Pizarra de Apuestas en Vivo">
+            <div class="tv-board-section-title">
+              <span>📊 PIZARRA DE CUOTAS EN VIVO</span>
+              <span class="board-hint">1 ficha por casilla</span>
+            </div>
+
+            <div class="tv-matrix-wrap">
+              <div class="matrix-col-headers">
+                <span>CABALLO</span>
+                <span>1.º (WIN)</span>
+                <span>1-2 (PLACE)</span>
+                <span>1-3 (SHOW)</span>
+              </div>
+              <div class="tv-bet-matrix" id="tvBetMatrix"></div>
+            </div>
+
+            <div class="tv-specials-panel" id="tvSpecialsBoardWrap">
+              <div class="tv-colors-row" id="tvColorSlotsRow"></div>
+              <div class="tv-cards-grid" id="tvSpecialCardsRow"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- TV: LIQUIDACIÓN DE CARRERA (PAYOUT) -->
+      <div id="tvViewPayout" class="tv-view d-none">
+        <div class="tv-payout-header">
+          <div class="payout-title-wrap">
+            <span class="race-number-badge" id="tvPayoutRaceBadge">RESULTADO CARRERA 1</span>
+            <h2 class="payout-main-title">🏁 ¡BANDERA A CUADROS Y LIQUIDACIÓN!</h2>
+          </div>
+          <div class="tv-podium-strip" id="tvPayoutPodiumStrip"></div>
+        </div>
+
+        <div class="tv-payout-grid">
+          <div class="payout-table-panel">
+            <h3 class="payout-panel-title">💵 Tabla de Pagos y Multas</h3>
+            <div class="payout-table-scroll">
+              <table class="payout-table">
+                <thead>
+                  <tr>
+                    <th>Pos</th>
+                    <th>Apostador</th>
+                    <th>Aciertos</th>
+                    <th>Multas</th>
+                    <th>Neto</th>
+                    <th>Saldo Total</th>
+                  </tr>
+                </thead>
+                <tbody id="tvPayoutTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="payout-specials-panel" id="tvPayoutSpecialsPanel">
+            <h3 class="payout-panel-title">⚡ Prop Bets y Finales Exóticos</h3>
+            <div class="payout-specials-list" id="tvPayoutSpecialsList"></div>
+          </div>
+        </div>
+
+        <div class="tv-payout-footer">
+          <button type="button" class="btn-action-gold" id="btnTvNextFromPayout">
+            <span>👑 Pasar al Club VIP</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TV: FASE DE CLUB VIP (ENTRE CARRERAS) -->
+      <div id="tvViewVipDraft" class="tv-view d-none">
+        <div class="tv-vip-stage">
+          <div class="tv-vip-header text-center">
+            <span class="vip-pill">👑 ENTRE CARRERAS</span>
+            <h2 class="tv-lobby-title">CLUB VIP: ELEGÍ TU VENTAJA</h2>
+            <p class="tv-lobby-subtitle">Cada jugador mira 2 cartas secretas en su celular y conserva 1 por el resto del torneo.</p>
+            <div class="vip-timer-pill">⏳ Tiempo restante: <strong id="tvVipTimerText">25s</strong></div>
+          </div>
+
+          <div class="tv-vip-players-grid" id="tvVipStatusGrid"></div>
+
+          <div class="text-center mt-2">
+            <button type="button" class="btn-action-secondary" id="btnTvResolveVipNow">
+              <span>⏩ Asignar pendientes y seguir</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TV: PODIO FINAL -->
+      <div id="tvViewFinal" class="tv-view d-none">
+        <div class="tv-final-stage">
+          <div class="tv-final-hero text-center">
+            <div class="trophy-icon" aria-hidden="true">🏆</div>
+            <h2 class="final-champion-title" id="tvFinalChampionTitle">¡CAMPEÓN DEL HIPÓDROMO!</h2>
+            <p class="tv-lobby-subtitle">Clasificación Final tras todas las carreras</p>
+          </div>
+
+          <div class="tv-final-columns">
+            <div class="final-standings-card">
+              <h3 class="payout-panel-title">🥇 Tabla Final</h3>
+              <div class="final-standings-list" id="tvFinalStandingsList"></div>
+            </div>
+
+            <div class="final-awards-card">
+              <h3 class="payout-panel-title">🎖️ Premios Especiales</h3>
+              <div class="final-awards-list" id="tvFinalAwardsList"></div>
+            </div>
+          </div>
+
+          <div class="text-center">
+            <button type="button" class="btn-action-gold" id="btnTvRematch">
+              <span>🔄 Revancha (Mismos Jugadores)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 3. MODO CELULAR: INTERFAZ TÁCTIL ULTRARRÁPIDA -->
+    <section id="screenPhone" class="screen-section d-none">
+
+      <!-- CELULAR: INGRESO -->
+      <div id="phoneViewJoin" class="phone-view">
+        <div class="phone-card">
+          <div class="text-center mb-3">
+            <span class="phone-badge">📱 APOSTADOR</span>
+            <h2 class="phone-heading mt-2">Entrar al Hipódromo</h2>
+          </div>
+
+          <div id="phoneJoinAlert" class="phone-alert d-none" role="alert"></div>
+
+          <form id="formPhoneJoin" onsubmit="return false;">
+            <div class="mb-3">
+              <label for="inputPhoneRoom" class="form-label fw-bold">Código de Sala (4 letras)</label>
+              <input type="text" id="inputPhoneRoom" class="form-control phone-code-input" maxlength="4" placeholder="XXXX" required autocomplete="off" autocapitalize="characters">
+            </div>
+
+            <div class="mb-3">
+              <label for="inputPhoneName" class="form-label fw-bold">Tu Nombre o Apodo</label>
+              <input type="text" id="inputPhoneName" class="form-control phone-text-input" maxlength="14" placeholder="Ej: Sofía" required autocomplete="name">
+            </div>
+
+            <div class="mb-4">
+              <span class="form-label fw-bold d-block">Color de tus Fichas</span>
+              <div class="color-picker-grid" id="phoneColorPicker" role="radiogroup" aria-label="Color de fichas"></div>
+              <input type="hidden" id="inputPhoneColorId" value="amber">
+            </div>
+
+            <button type="button" class="btn-phone-primary" id="btnPhoneJoin">
+              <span>🎟️ Sentarme en la Tribuna</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- CELULAR: LOBBY -->
+      <div id="phoneViewLobby" class="phone-view d-none">
+        <div class="phone-card">
+          <div class="phone-player-banner">
+            <div class="player-chip-avatar" id="phoneLobbyAvatar">SO</div>
+            <div class="player-chip-meta">
+              <h3 id="phoneLobbyName">Jugador</h3>
+              <span id="phoneLobbyRole" class="player-role-label">Apostador listo</span>
+            </div>
+            <div class="room-pill-mini">SALA <strong id="phoneLobbyRoom">----</strong></div>
+          </div>
+
+          <!-- Controles exclusivos VIP en Lobby -->
+          <div id="phoneVipLobbyBox" class="phone-vip-box d-none mt-3">
+            <div class="vip-box-title">👑 Control VIP de la Mesa</div>
+
+            <div class="vip-cfg-row">
+              <span>Carreras:</span>
+              <div class="vip-btn-pair">
+                <button type="button" class="btn-vip-opt btn-m-races" data-races="3">3</button>
+                <button type="button" class="btn-vip-opt btn-m-races active" data-races="4">4</button>
+              </div>
+            </div>
+
+            <div class="vip-cfg-row">
+              <span>Ritmo dados:</span>
+              <div class="vip-btn-pair">
+                <button type="button" class="btn-vip-opt btn-m-speed" data-speed="relaxed">🐢 3.2s</button>
+                <button type="button" class="btn-vip-opt btn-m-speed active" data-speed="classic">🏇 2.4s</button>
+                <button type="button" class="btn-vip-opt btn-m-speed" data-speed="frenetic">🔥 1.8s</button>
+              </div>
+            </div>
+
+            <div class="vip-cfg-row">
+              <span>Club VIP:</span>
+              <div class="vip-btn-pair">
+                <button type="button" class="btn-vip-opt btn-m-vip active" data-vip="1">Sí</button>
+                <button type="button" class="btn-vip-opt btn-m-vip" data-vip="0">No</button>
+              </div>
+            </div>
+
+            <div class="vip-cfg-row">
+              <span>Especiales:</span>
+              <div class="vip-btn-pair">
+                <button type="button" class="btn-vip-opt btn-m-specials active" data-specials="1">Sí</button>
+                <button type="button" class="btn-vip-opt btn-m-specials" data-specials="0">No</button>
+              </div>
+            </div>
+
+            <button type="button" class="btn-phone-gold mt-3" id="btnPhoneVipStart" disabled>
+              <span>🔔 Esperando jugadores (1/2)</span>
+            </button>
+          </div>
+
+          <div id="phoneWaitLobbyBox" class="phone-wait-box mt-3 text-center">
+            <p class="mb-1">Esperando que el 👑 VIP o la TV larguen la Carrera 1...</p>
+          </div>
+
+          <div class="mt-3">
+            <span class="small-section-label">En la mesa (<span id="phoneLobbyPlayersCount">0</span>):</span>
+            <div class="phone-players-pills mt-2" id="phoneLobbyPlayersList"></div>
+          </div>
+
+          <div class="text-center mt-3">
+            <button type="button" class="btn btn-link btn-sm text-light opacity-75" id="btnChangeRoomPhone">
+              🔄 Cambiar de sala
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELULAR: PANTALLA DE CARRERA EN VIVO -->
+      <div id="phoneViewRace" class="phone-view phone-view-race d-none">
+        <!-- Cabecera compacta fija -->
+        <div class="phone-race-hud">
+          <div class="hud-top-row">
+            <div class="hud-identity">
+              <span class="hud-color-dot" id="phoneRaceColorDot"></span>
+              <span class="hud-name" id="phoneRaceName">Jugador</span>
+              <span class="hud-balance" id="phoneRaceBalance">$0</span>
+            </div>
+            <div class="hud-window-badge status-open" id="phoneWindowBadge">🟢 ABIERTA</div>
+          </div>
+          <div class="hud-leaders-row" id="phoneMiniLeaders">
+            🥇 — · 🥈 — · 🥉 —
+          </div>
+        </div>
+
+        <!-- Tablist accesible (3 pestañas grandes) -->
+        <div class="phone-tablist" role="tablist" aria-label="Tablero de apuestas">
+          <button type="button" class="phone-tab-btn" role="tab" id="tabHorses" aria-selected="true">
+            <span>🏇 Caballos</span>
+          </button>
+          <button type="button" class="phone-tab-btn" role="tab" id="tabSpecials" aria-selected="false">
+            <span>⚡ Especiales</span>
+          </button>
+          <button type="button" class="phone-tab-btn" role="tab" id="tabMyVip" aria-selected="false">
+            <span>👑 Mis VIP</span>
+          </button>
+        </div>
+
+        <!-- Contenido de pestañas -->
+        <div class="phone-tab-scroller" id="phoneTabScroller">
+          <div id="panelHorses" role="tabpanel" aria-labelledby="tabHorses" class="phone-tabpanel">
+            <div class="mobile-matrix-header">
+              <span>CABALLO</span>
+              <span>1.º</span>
+              <span>1-2</span>
+              <span>1-3</span>
+            </div>
+            <div id="phoneHorsesList" class="mobile-horses-list"></div>
+          </div>
+
+          <div id="panelSpecials" role="tabpanel" aria-labelledby="tabSpecials" class="phone-tabpanel" hidden>
+            <div class="panel-inner-wrap">
+              <h3 class="mobile-subhead">🎨 Color Ganador (1.º)</h3>
+              <div id="phoneColorBetsGrid" class="mobile-colors-grid"></div>
+
+              <h3 class="mobile-subhead mt-3">⚡ Prop Bets y Exóticas</h3>
+              <div id="phoneSpecialCardsList" class="mobile-specials-list"></div>
+            </div>
+          </div>
+
+          <div id="panelVip" role="tabpanel" aria-labelledby="tabMyVip" class="phone-tabpanel" hidden>
+            <div class="panel-inner-wrap">
+              <h3 class="mobile-subhead">👑 Tus Cartas VIP Activas</h3>
+              <div id="phoneOwnedVipList" class="mobile-vip-owned-list"></div>
+
+              <h3 class="mobile-subhead mt-3">🎟️ Tus Apuestas en esta Carrera</h3>
+              <div id="phoneMyBetsList" class="mobile-mybets-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toast no bloqueante -->
+        <div id="phoneToastRegion" class="phone-toast-region" role="region" aria-label="Notificaciones de apuestas" aria-live="assertive">
+          <div id="phoneToastBanner" class="phone-toast-banner d-none"></div>
+        </div>
+
+        <!-- Dock Fijo Inferior de Fichas -->
+        <div class="phone-token-dock" id="phoneTokenDock" aria-label="Tus fichas disponibles"></div>
+      </div>
+
+      <!-- CELULAR: RESULTADO PERSONAL DE CARRERA -->
+      <div id="phoneViewPayout" class="phone-view d-none">
+        <div class="phone-card">
+          <div class="text-center mb-2">
+            <span class="phone-badge" id="phonePayoutBadge">CIERRE CARRERA 1</span>
+            <h2 class="phone-heading mt-1" id="phonePayoutNetTitle">+$0 esta carrera</h2>
+            <div class="payout-balance-big" id="phonePayoutNewBalance">Saldo: $0</div>
+          </div>
+
+          <div id="phonePayoutBetsBreakdown" class="phone-payout-breakdown mt-3"></div>
+
+          <div id="phoneVipPayoutControls" class="d-none mt-3">
+            <button type="button" class="btn-phone-gold" id="btnPhoneVipNextFromPayout">
+              <span>👑 Continuar</span>
+            </button>
+          </div>
+          <p id="phoneWaitPayoutMsg" class="text-center small mt-3 mb-0 opacity-75">
+            Esperando a continuar en la TV...
+          </p>
+        </div>
+      </div>
+
+      <!-- CELULAR: SELECCIÓN CLUB VIP -->
+      <div id="phoneViewVipDraft" class="phone-view d-none">
+        <div class="phone-card">
+          <div class="text-center mb-3">
+            <span class="phone-badge">👑 CLUB VIP</span>
+            <h2 class="phone-heading mt-2">Elegí 1 Carta VIP</h2>
+            <p class="small mb-1" id="phoneVipDraftTimer">⏳ 25s para elegir</p>
+          </div>
+
+          <div id="phoneVipOptionsList" class="phone-vip-options-list"></div>
+          <div id="phoneVipChosenMsg" class="phone-vip-chosen-box d-none text-center mt-3">
+            <div class="fs-2">✅</div>
+            <h3 class="h5 mb-1">¡Carta VIP asegurada!</h3>
+            <p class="small mb-0">Esperando que el resto elija para largar la próxima carrera...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELULAR: FIN DE TORNEO -->
+      <div id="phoneViewFinal" class="phone-view d-none">
+        <div class="phone-card text-center">
+          <div class="fs-1 mb-1">🏆</div>
+          <span class="phone-badge">FIN DEL TORNEO</span>
+          <h2 class="phone-heading mt-2" id="phoneFinalRankTitle">Puesto #1</h2>
+          <div class="payout-balance-big mb-3" id="phoneFinalMoney">$0</div>
+          <div id="phoneFinalSummaryText" class="small mb-3"></div>
+
+          <button type="button" class="btn-phone-gold d-none" id="btnPhoneVipRematch">
+            <span>🔄 Jugar Revancha</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="../js/peer-resilience.js"></script>
+  <script src="js/cards-data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
